@@ -330,7 +330,7 @@ class ObjectAnnotation:
 
         # Add camera azimuth and normalize to [0, 360).
         self.__direction_deg = (delta_deg + self.__pic_azimuth) % 360
-        return self.__direction_deg
+        return (self.__direction_deg)%360
 
     def direction_deg(self)-> float:
         """
@@ -1997,14 +1997,47 @@ class Centroid:
         float
             Direction in degrees.
         """
-        return self.__original_cluster.get_azimuth()
+        # return self.__original_cluster.get_azimuth()
+
+    # def __calculate_view_direction(self) -> float | None:
+        """
+        Calculate the average viewing direction of all object annotations.
+
+        Because directions are circular values, this method uses circular mean.
+        For example, directions 359° and 1° should average to 0°, not 180°.
+
+        Returns
+        -------
+        float | None
+            Average viewing direction in degrees, in the range [0, 360).
+            Returns None if there are no object annotations.
+        """
+
+        # Get all unique object annotations in this cluster.
+        lst_obj_anno = self.__lst_object_annotation
+
+        # Collect the viewing direction of each object annotation.
+        lst_line_direction: list[float] = []
+        for obj_anno in lst_obj_anno:
+            lst_line_direction.append(obj_anno.direction_deg())
+
+        # No directions means no average can be calculated.
+        if len(lst_line_direction) < 1:
+            return None
+
+        # Calculate circular mean and normalize to [0, 360).
+        return (circmean(lst_line_direction, high=360, low=0).item())% 360
+
+
+
+    
 
 
     @staticmethod
     def add_valid_object_annotations_all_centroids(
     lst_centroids: list['Centroid'],
     list_object_annotation: list['ObjectAnnotation'],
-    MAX_CLUSTER_RADIUS_M: float
+    max_cluster_radius_m: float
     ) -> None:
         """
         Add all valid ObjectAnnotations to the matching centroids.
@@ -2086,7 +2119,7 @@ class Centroid:
         # Create one geodesic buffer for each centroid.
         for centroid in lst_centroids:
             center = centroid.get_center()
-            buffer = geodesic_point_buffer(center.x, center.y, MAX_CLUSTER_RADIUS_M)
+            buffer = geodesic_point_buffer(center.x, center.y, max_cluster_radius_m)
             centroids.append(centroid)
             geometries.append(buffer)
 
@@ -2132,7 +2165,11 @@ class Centroid:
 
 
     @staticmethod
-    def resolve_centroid_assignments(lst_centroid: list['Centroid'], MAX_CLUSTER_RADIUS_M: float) -> list['Centroid']:
+    def resolve_centroid_assignments(
+            lst_centroid: list['Centroid'],
+            max_cluster_radius_m: float
+            # intersection_angle_deg_max: float
+            ) -> list['Centroid']:
         """
         Resolve ObjectAnnotation assignments to centroids based on scoring.
 
@@ -2168,12 +2205,14 @@ class Centroid:
 
             # Quality score of the original cluster behind this centroid.
             cluster_score = centroid.get_original_cluster().score_cluster()
+            cluster_direction = (centroid.get_original_cluster().get_azimuth() + 180) % 360
+
             
             for obj_anno in centroid.get_object_annotations():
                 # Calculate distance score.
                 # A smaller distance gives a higher score.
                 distance = obj_anno.min_distance_to_line_m(centroid.get_center())
-                distance_score = (max(0.0, 1 - distance / MAX_CLUSTER_RADIUS_M)) ** 2
+                distance_score = (max(0.0, 1 - distance / max_cluster_radius_m)) ** 2
 
                 # Calculate size score.
                 # This compares the centroid object size with the object size
@@ -2181,12 +2220,19 @@ class Centroid:
                 object_size = obj_anno.object_size_m(centroid.get_center())
                 size_score = object_size_score(centroid_size, object_size)
 
+                # Calcualte direction score
+                # direction_score = 0
+                # direction_ana = obj_anno.direction_deg()
+                # angle_diff = min(abs(cluster_direction - direction_ana), 360 - abs(cluster_direction - direction_ana))
+                # if angle_diff * 2 <= intersection_angle_deg_max:
+                #     direction_score = 1
+                # angle_diff = (abs(cluster_direction - direction_ana)) % 360 
+
                 # Combine all score parts into one total score.
+                # total_score = distance_score * size_score * cluster_score * direction_score
                 total_score = distance_score * size_score * cluster_score
                 score_map[(centroid.get_id(), obj_anno.get_id())] = total_score
 
-                # if obj_anno.get_id() == 73:
-                #     print(f'anno id: {obj_anno.get_id()},cent id: {centroid.get_id()}, distance: {distance}, distance_score: {distance_score}, size_score: {size_score} ')
 
         # Step 2: Select the best centroid for each ObjectAnnotation.
         best_centroid_per_annotation = {}  # {obj_anna_id: (best_centroid_id, best_score)}
@@ -2202,7 +2248,6 @@ class Centroid:
         for centroid in lst_centroid:
             # Create a new centroid based on the same original cluster.
             new_centroid = Centroid(centroid.get_original_cluster())
-            # print(f'old id: {centroid.get_id()} new id: {new_centroid.get_id()}')
 
             # Add only annotations for which this centroid is the winning centroid.
             for obj_anna in centroid.get_object_annotations():

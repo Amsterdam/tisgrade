@@ -107,7 +107,6 @@ def locate_panoramax_objects(sign_parameters: "tsgdc.SignParameters", geo_bounds
 
         logger.info(f'records: {len(records)}, object annatotions: {len(records_input)}')
 
-        # labels, centriods_gpkg, clusters_gpkg, intersections_reliable_gpkg, intersections_gpkg, lines_gpkg  = lib_locate_object(records_input, quality)
         labels, centriods_gpkg, clusters_gpkg, intersections_reliable_gpkg, intersections_gpkg, lines_gpkg  = locate_object(
             records_input,
             intersection_angle_deg_min = quality.intersection_angle_deg_min,
@@ -190,31 +189,43 @@ if __name__ == "__main__":
         # LATITUDE_MIN = 52.282888 # y min
         # LATITUDE_MAX = 52.432766 # y max
 
-        LONGITUDE_MIN = 4.907730 # x min
-        LONGITUDE_MAX = 4.910374 # x max
-        LATITUDE_MIN = 52.358927 # y min
-        LATITUDE_MAX = 52.361559 # y max        
+        # kruizing Wibout straat
+        # LONGITUDE_MIN = 4.907730 # x min
+        # LONGITUDE_MAX = 4.910374 # x max
+        # LATITUDE_MIN = 52.358927 # y min
+        # LATITUDE_MAX = 52.361559 # y max        
+
+
+        # Van Boshuizenstraat
+        LONGITUDE_MIN = 4.869169 # x min
+        LONGITUDE_MAX = 4.889370 # x max
+        LATITUDE_MIN = 52.324337 # y min
+        LATITUDE_MAX = 52.325229 # y max        
+
 
         # sign details
         # SIGN_REX = 'NL:L02'
-        SIGN_REX = 'NL:J14'
-        SIGN_REX = 'zone:other'
+        # SIGN_REX = 'NL:A01.*'
+        # SIGN_REX = 'NL:C19'
+        # SIGN_REX = 'zone:other'
+        SIGN_REX = 'NL:D02-RO'
         SIGN_MIN = 0.4
-        SIGN_MAX = 0.8
+        SIGN_MAX = 1
         SIGN_MARGIN = 0.25
 
         # run details
         # RUN_START = '2024-01-01 00:00:00'
         # RUN_END = '2026-09-01 00:00:00'
-        RUN_START = '2025-01-01 00:00:00'
-        RUN_END = '2026-01-01 00:00:00'
-        RUN_NAME = 'Joost test db store'
+        RUN_START = '2024-01-01 00:00:00'
+        RUN_END = '2027-01-01 00:00:00'
+        RUN_NAME = 'Geobuzz zone:other'
+        # RUN_NAME = 'Joost test run'
 
         # quality setting
         INTERS_MIN = 10         # minimum angle betwee to lines to form a intersection
         INTERS_MAX = 150        # maximum angle between to lines to form a intersection
         SIGN_SIZE_SCORE = 0.8   # minimum score for compaing the size of the same sing for two lines based on there intersection.
-        MAX_CLUSTER_RADIUS_M = 3 #distance for all the intersections to be from the middel of the cluster.
+        MAX_CLUSTER_RADIUS_M = 2 #distance for all the intersections to be from the middel of the cluster.
         MIN_CLUSTER_SIZE = 1    # Minimum amount of intersections in a cluster
         MAX_RECURSIONS = 20     # Maximum dept of recursion of cluster algoritm
         EPSILON_START = 1.5     # Start value of Epsilon

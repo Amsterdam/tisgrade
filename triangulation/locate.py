@@ -12,6 +12,8 @@ from shapely.geometry import Point, Polygon
 # local
 # import triangulation_classes as tricl
 from . import classes as tricl
+# from triangulation.classes import *
+from . import spit_cluster as split
 
 
 # Module-level logger.
@@ -44,7 +46,7 @@ class ObjectAnnotationInput(TypedDict):
     picture_azimuth: float | int
     picture_size_horizontal_px: int
     picture_size_vertical_px: int
-    bbox: Polygon 
+    bbox: list[list[int]]
     object_minimum_size_meters: float | int
     object_maximum_size_meters: float | int
 
@@ -79,7 +81,7 @@ def locate_object(  records_input: List[ObjectAnnotationInput],
         intersection_angle_deg_max = 360
 
     if cluster_max_depth is None:
-        cluster_max_depth = math.ceil(math.log(0.001)/math.log(0.8))
+        cluster_max_depth = math.ceil(math.log(0.001)/math.log(cluster_epsilon_decrease))
 
 
     def _empty_result(n):
@@ -202,9 +204,26 @@ def locate_object(  records_input: List[ObjectAnnotationInput],
     for cluster in lst_cluster:
         centroid = tricl.Centroid(cluster)                    
         lst_centroid.append(centroid)
-    tricl.Centroid.add_valid_object_annotations_all_centroids(lst_centroids=lst_centroid, list_object_annotation=lst_obj_anno_valid, MAX_CLUSTER_RADIUS_M= cluster_radius_m_max)
 
-    lst_clean_centroid = tricl.Centroid.resolve_centroid_assignments(lst_centroid, cluster_radius_m_max)
+    tricl.Centroid.add_valid_object_annotations_all_centroids(
+        lst_centroids=lst_centroid, 
+        list_object_annotation=lst_obj_anno_valid,
+        max_cluster_radius_m= cluster_radius_m_max)
+
+    lst_clean_centroid = tricl.Centroid.resolve_centroid_assignments(
+        lst_centroid = lst_centroid,
+        max_cluster_radius_m =cluster_radius_m_max) 
+        # intersection_angle_deg_max = intersection_angle_deg_max)
+
+    # Split centroids whose annotation directions span more than the maximum
+    # viewing angle. Each call returns the original centroid (no split needed)
+    # or two or more new centroids; extend() keeps one flat list of centroids.
+    lst_clean_split_centroid: list[tricl.Centroid] = []
+
+    for centroid in lst_clean_centroid:
+        lst_clean_split_centroid.extend(
+            split.cluster_split(centroid, max_viewing_angle=intersection_angle_deg_max)
+        )
 
     centriods_gpkg = _to_gdf([
         {
@@ -214,12 +233,12 @@ def locate_object(  records_input: List[ObjectAnnotationInput],
             "object_size_meter_sd": cent.get_object_size_sd(),
             "object_azimuth" : cent.get_azimuth() 
         }
-        for cent in lst_clean_centroid
+        for cent in lst_clean_split_centroid
     ])
 
     line_records = []
     assigned_ids = set()
-    for cl_cen in lst_clean_centroid:
+    for cl_cen in lst_clean_split_centroid:
         cl_cen_id = cl_cen.get_id()
         center = cl_cen.get_center()        
 
@@ -293,7 +312,8 @@ def locate_object(  records_input: List[ObjectAnnotationInput],
                 "object_size_average_meter": intersection.object_size(),
                 "object_size_score": intersection.object_size_score(),                  
                 "line1": intersection.get_annotation1().get_external_id(),
-                "line2": intersection.get_annotation2().get_external_id()                
+                "line2": intersection.get_annotation2().get_external_id()               
+
             }
             for intersection in lst_intersection
         ])
@@ -303,6 +323,6 @@ def locate_object(  records_input: List[ObjectAnnotationInput],
     logger.info(f'done')
 
     
-    logger.info(f'len cluster: {len(lst_cluster)}, len centroid: {len(lst_centroid)} len clean cent: {len(lst_clean_centroid)}')
+    logger.info(f'len cluster: {len(lst_cluster)}, len centroid: {len(lst_centroid)}, len clean cent: {len(lst_clean_centroid)}, len split cent: {len(lst_clean_split_centroid)}')
 
     return record_labels, centriods_gpkg, clusters_gpkg, intersections_reliable_gpkg, intersections_gpkg, all_annotations_gpkg

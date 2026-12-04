@@ -264,6 +264,14 @@ class ObjectAnnotation:
         """
         print(f'object_id: {self.__id}, bbox: {self.__bbox}, origin: {self.__origin}, line:{self.get_line()}')
 
+    def get_pic_azimuth(self)->int:
+        # print (self.__pic_azimuth)
+        return self.__pic_azimuth
+
+    def get_pic_field_of_view(self)->int:
+        # print(self.__pic_field_of_view)
+        return self.__pic_field_of_view
+
     def object_x_min_px(self)-> int:
         """Return the minimum x-coordinate of the bbox in pixels."""
         return min(p[0] for p in self.__bbox)
@@ -324,13 +332,30 @@ class ObjectAnnotation:
 
         # Pixel distance from the image centre.
         delta_px = self.x_center_px() - (0.5 * self.__pic_size_hor_px)
+        fov = self.__pic_field_of_view
+        
 
-        # Convert pixel offset to angular offset.
-        delta_deg = (delta_px / self.__pic_size_hor_px) * self.__pic_field_of_view
+        if fov == 360:
+        # if True:
+            # Convert pixel offset to angular offset.
+            delta_deg = (delta_px / self.__pic_size_hor_px) * fov
+        elif self.__pic_field_of_view < 180:
+            half_width_px = 0.5 * self.__pic_size_hor_px
+            # tan_delta_deg = tan() * delta_px/
+            x = math.tan(math.radians(fov / 2)) * delta_px / half_width_px
+            # rad = math.atan2(x)
+            delta_deg = math.degrees(math.atan(x))
+        else:
+            raise ValueError(f"Unsupported field of view: {fov}")            
+            # print(f'self.__pic_size_hor_px:{self.__pic_size_hor_px},  self.__pic_field_of_view: {self.__pic_field_of_view}')
 
         # Add camera azimuth and normalize to [0, 360).
         self.__direction_deg = (delta_deg + self.__pic_azimuth) % 360
         return (self.__direction_deg)%360
+        # return delta_deg
+        # return self.__pic_azimuth
+        # test code!!!
+        # return (self.__direction_deg)%360
 
     def direction_deg(self)-> float:
         """
@@ -2167,7 +2192,8 @@ class Centroid:
     @staticmethod
     def resolve_centroid_assignments(
             lst_centroid: list['Centroid'],
-            max_cluster_radius_m: float
+            max_cluster_radius_m: float,
+            size_score_weight: float
             # intersection_angle_deg_max: float
             ) -> list['Centroid']:
         """
@@ -2205,7 +2231,7 @@ class Centroid:
 
             # Quality score of the original cluster behind this centroid.
             cluster_score = centroid.get_original_cluster().score_cluster()
-            cluster_direction = (centroid.get_original_cluster().get_azimuth() + 180) % 360
+            # cluster_direction = (centroid.get_original_cluster().get_azimuth() + 180) % 360
 
             
             for obj_anno in centroid.get_object_annotations():
@@ -2230,7 +2256,8 @@ class Centroid:
 
                 # Combine all score parts into one total score.
                 # total_score = distance_score * size_score * cluster_score * direction_score
-                total_score = distance_score * size_score * cluster_score
+                total_score = distance_score * (1 + (size_score - 1) * size_score_weight) * cluster_score
+                # total_score = distance_score * size_score * cluster_score
                 score_map[(centroid.get_id(), obj_anno.get_id())] = total_score
 
 

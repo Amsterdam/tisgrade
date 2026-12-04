@@ -212,7 +212,8 @@ def locate_object(  records_input: List[ObjectAnnotationInput],
 
     lst_clean_centroid = tricl.Centroid.resolve_centroid_assignments(
         lst_centroid = lst_centroid,
-        max_cluster_radius_m =cluster_radius_m_max) 
+        max_cluster_radius_m =cluster_radius_m_max,
+        size_score_weight = object_size_score) 
         # intersection_angle_deg_max = intersection_angle_deg_max)
 
     # Split centroids whose annotation directions span more than the maximum
@@ -256,11 +257,15 @@ def locate_object(  records_input: List[ObjectAnnotationInput],
                 "geometry": anno.get_line(),
                 "origin_longitude": anno.get_origin().x,
                 "origin_latitude": anno.get_origin().y,
+                "image_azimut": anno.get_pic_azimuth(),
+                "image_field_of_view": anno.get_pic_field_of_view(),
+                "anno_center_px": anno.x_center_px(),
                 "centroid_id": cl_cen_id,
                 "id": record_number,
                 "line_azimuth": anno.direction_deg(),
                 "object_distance_meter": anno.distance_m(center),
                 "object_size_meter": anno.object_size_m(center),
+                
             })
 
     # Annotations that did not end up in any centroid.
@@ -272,6 +277,9 @@ def locate_object(  records_input: List[ObjectAnnotationInput],
             "geometry": anno.get_line(),
             "origin_longitude": anno.get_origin().x,
             "origin_latitude": anno.get_origin().y,
+            "image_azimut": anno.get_pic_azimuth(),
+            "image_field_of_view": anno.get_pic_field_of_view(), 
+            "anno_center_px": anno.x_center_px(),
             "centroid_id": None,
             "id": record_number,
             "line_azimuth": anno.direction_deg(),
